@@ -38,6 +38,7 @@ Working rules:
 | [rhcl-wasm-fail-closed.md](rhcl-wasm-fail-closed.md) | **NOT FILED** — draft ready, target **CONNLINK** (RHCL / Connectivity Link) + [Kuadrant/kuadrant-operator](https://github.com/Kuadrant/kuadrant-operator) mirror | Open — found 2026-11-19 (OCP 5.0.1, RHCL 1.5.0); no workaround that restores traffic — enforcement (fail-closed) is kept as the current honest state |
 | [maas-usage-logs-orphaned-satoken-secret.md](maas-usage-logs-orphaned-satoken-secret.md) | **NOT FILED** — draft ready, target **RHOAIENG** (odh-observability / maas-controller usage-logs) + models-as-a-service GitHub mirror | Open — found 2026-11-23 (OCP 5.0.1, RHOAI 3.6.0 nightly, catalog `sha256:864736d5…`): the dsci-managed Usage PersesDatasources carry both `kubernetesAuth` (the replacement) and orphaned SA-token secret refs nobody mints — every Usage panel 401s; no reconcile path (the designed `usage-logs-loki` switch artifacts are carried — imperative, documented — but bypass rather than fix) |
 | [maas-api-logs-proxy-identity-bypass.md](maas-api-logs-proxy-identity-bypass.md) | **NOT FILED** — draft ready, target **RHOAIENG** + models-as-a-service GitHub mirror | Open — found 2026-11-23 (OCP 5.0.1, RHOAI 3.6.0 nightly, catalog `sha256:864736d5…`): the a6adc1a datasource repoint sends perses to maas-api's in-cluster `/v1/logs`, whose identity contract accepts only gateway-minted `X-MaaS-Identity` envelopes — a path that bypasses the gateway can never authenticate (also: `Authorization` never read; empty-sub MS-0007 envelope is what actually arrives); all Usage panels 401; no workaround for the bug itself is viable (the designed `usage-logs-loki` switch artifacts are carried) |
+| [community-keycloak-operator-ssa-409-loop.md](community-keycloak-operator-ssa-409-loop.md) | **NOT FILED** — draft ready, target [keycloak/keycloak](https://github.com/keycloak/keycloak) GitHub issues (operator area; Jira TODO) | Open — found 2026-11-24 (OCP 5.0.1, community keycloak-operator 26.8.2, java-operator-sdk 5.5.0 / fabric8 7.8.0): the operator's SSA Service patch 409s deterministically on every reconcile — no `managedFields` on 16 sampled objects across 11 namespaces; Keycloak CR never Ready while the instance is fully healthy; no workaround (status-only breakage — the IdP wiring works end-to-end) |
 
 ## Open Jiras backing carried workarounds
 
@@ -58,7 +59,9 @@ tab-keying bug; added 2026-08-07), rhcl-wasm-fail-closed (**CONNLINK** +
 Kuadrant/kuadrant-operator mirror; added 2026-11-19),
 maas-usage-logs-orphaned-satoken-secret (**RHOAIENG** + models-as-a-service
 GitHub mirror; added 2026-11-23), maas-api-logs-proxy-identity-bypass
-(**RHOAIENG** + models-as-a-service GitHub mirror; added 2026-11-23).
+(**RHOAIENG** + models-as-a-service GitHub mirror; added 2026-11-23),
+community-keycloak-operator-ssa-409-loop (keycloak/keycloak operator area;
+added 2026-11-24).
 
 Dropped from the queue 2026-10-16 (n56g8, RHOAI 3.6.0 GA) — see the retired
 list in [../workarounds.md](../workarounds.md): TelemetryPolicy-labels

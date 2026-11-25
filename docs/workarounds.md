@@ -223,6 +223,37 @@ removed as soon as a nightly ships the fix.
   just precautionary. Still unfiled upstream (OCPBUGS search 2026-08-05 found
   nothing covering cross-zone/empty-AZ on Gateway API classic ELBs).
 
+### A14. Gen AI Playground model endpoints — `gen-ai-aa-custom-model-endpoints` ConfigMap
+
+- **Status:** Temporary. **Jira: TODO** — to be filed per
+  [issues/gen-ai-ui-gateway-internal-host-header.md](issues/gen-ai-ui-gateway-internal-host-header.md)
+  (target RHOAIENG + odh-dashboard GitHub); the issue file's Filing draft is
+  the vehicle.
+- **File:** none in git — ConfigMap `gen-ai-aa-custom-model-endpoints`
+  (model namespace, `llm` on this rig; key `config.yaml`), applied
+  imperatively on the rig. Schema and the concrete YAML are documented in the
+  issue file.
+- **Without it:** every Gen AI Playground inference request against an
+  LLMInferenceService-backed model fails `Error code: 404` — the gen-ai BFF
+  proxies to the LLMISvc's `gateway-internal` status address without a Host
+  header, which no gateway-API listener matches
+  ([issues/gen-ai-ui-gateway-internal-host-header.md](issues/gen-ai-ui-gateway-internal-host-header.md)).
+- **Mechanism:** the BFF's resolution priority is MaaS → this ConfigMap →
+  ISvc fallback (`genai_proxy_chat_handler.go:242-294`), so an entry
+  short-circuits the broken lookup. Verified: BFF logs
+  `fetched external models from ConfigMap count=1`, AAModels
+  `externalModels=1`.
+- **Moot while the gateway is wedged:** the workaround currently cannot take
+  effect on this rig — the gateway is in the rhcl-wasm-fail-closed
+  fail-closed state
+  ([issues/rhcl-wasm-fail-closed.md](issues/rhcl-wasm-fail-closed.md)), so
+  all governed traffic 500s at the wasm shim before model routing. It remains
+  valid for when enforcement works or on unenforced clusters.
+- **Remove when:** the BFF sets the upstream request's Host from the
+  LLMInferenceService's advertised external/routable address (or prefers a
+  routable/`gateway-external` status address when present) — verify by
+  deleting the ConfigMap and confirming playground inference still works.
+
 ---
 
 ## B. Structural GitOps / ordering accommodations (permanent)

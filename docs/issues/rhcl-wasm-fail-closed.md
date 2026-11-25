@@ -1,10 +1,13 @@
 # RHCL `kuadrant-wasm-shim` fails to load in the OCP5 sail envoy — AuthPolicy enforcement is fail-closed, all `maas.apps` traffic 5xx
 
-**Status:** NOT FILED (draft below) — target **CONNLINK** (RHCL /
-Connectivity Link; MaaS-class issues flow to CONNLINK), with a mirror on
-[Kuadrant/kuadrant-operator](https://github.com/Kuadrant/kuadrant-operator)
-GitHub for fix velocity. **OCPBUGS only if the sail envoy build is proven at
-fault** — the initial trigger is not isolated to a component build; the
+**Status:** NOT FILED (draft below) — target: a **comment on
+[CONNLINK-1589](https://issues.redhat.com/browse/CONNLINK-1589)** ("The
+`openshift-ai-inference-istio` Gateway pod's Envoy proxy fails to load the
+`kuadrant-wasm-shim`"; status **Refinement** as of 2026-11-25) — the wedge is
+already filed upstream, so this evidence joins the existing issue rather than
+opening a new CONNLINK one (MaaS-class issues flow to CONNLINK).
+**OCPBUGS only if the sail envoy build is proven at fault** — the initial
+trigger is not isolated to a component build; the
 persistence mechanism is localized to the sail control plane's cached
 translation (Root cause, 2026-11-22 findings) and the 1.5.1 fix content is
 confirmed locally (Churn-fix confirmation), pending RHCL 1.5.1 (2026-11-24).
@@ -185,6 +188,14 @@ in the `components/operators/connectivity-link/gatewayclass.yaml` header
   verified serving, still fails envoy-internally" signature as the original
   observation, again ruling out the kuadrant-operator#2234 NetworkPolicy
   class.
+- **Bounce remedy for the load race, a new divergence:** a gateway-pod
+  bounce alone healed the wasm load here (shim loaded cleanly, no
+  failed-load criticals afterward). On the 2026-11-19 rig the §E1 operator
+  pod-bounce alone was never sufficient and an `istiod-openshift-gateway`
+  bounce was required — the failed-load poison there lived in the sail
+  control plane's cached translation. The persistence mechanism may differ
+  between the two observations (per-envoy cache vs control-plane cache) and
+  is unresolved.
 - **State kept:** enforcement (fail-closed — secure, bricked) per the
   honest-state doctrine in the Status block; the measured public-internet
   exposure above makes an ELB security-group lockdown recommended regardless.
@@ -276,6 +287,10 @@ unconfirmed, not a claim.**
   [#2244](https://github.com/Kuadrant/kuadrant-operator/pull/2244); **not our
   root cause**
 - CONNLINK-1595, CONNLINK-1878, CONNLINK-1956, CONNLINK-595
+- CONNLINK-1589 — the already-filed upstream wedge issue this evidence joins as
+  a comment (Refinement as of 2026-11-25); CONNLINK-1590 (install order with
+  Istio/RHOAI → degraded AuthPolicies); CONNLINK-1913 (headless
+  authorino-authorization Service → ext_authz gRPC fails with zero requests)
 - CONNLINK-2003 (1.5.1 test tracker; New as of 2026-11-22), CONNLINK-2004
   (1.5.1 staging)
 - CONNLINK-2030 (MaaS issues flow to CONNLINK)
@@ -286,34 +301,97 @@ unconfirmed, not a claim.**
 
 ## Filing draft (CONNLINK; mirror on Kuadrant/kuadrant-operator)
 
-> **Title:** `kuadrant-wasm-shim` remote fetch fails envoy-internally on the
-> OpenShift ingress-operator sail envoy — `FAIL_RELOAD` fail-closes all
-> policy-governed gateway traffic (HTTP 5xx)
->
-> **Component:** RHCL (Connectivity Link) / Kuadrant wasm shim; environment:
-> RHCL 1.5.0 on OpenShift 5.0.1, Gateway API controller
-> `openshift.io/gateway-controller/v1` (ingress-operator embedded sail, no
-> servicemeshoperator3)
->
-> On OpenShift 5.0.1, the Kuadrant-generated EnvoyFilter on our gateway loads
-> `kuadrant-wasm-shim` as a remote wasm plugin (`vm_config.code.remote` →
-> `kuadrant-operator-wasm.openshift-operators.svc:8082/plugin.wasm`) with
-> `failure_policy: FAIL_RELOAD`. The envoy fetch of the plugin fails
-> internally within ~0.5s on every envoy start, while the same URL returns
-> HTTP 200 (5.4MB) to a curl pod carrying the envoy workload's labels — the
-> network path and NetworkPolicy allow the traffic, so this is not the #2234
-> deny-all NetworkPolicy class (fixed by #2244). With FAIL_RELOAD, the failed
-> load fail-closes the filter chain: every request governed by a Kuadrant
-> AuthPolicy on the gateway returns 5xx (on `maas-default-gateway`: all
-> `maas.apps` traffic — MaaS inference and portal API — 5xx, while
-> unauthenticated `/maas-api/health` stays 200; 2026-11-19 UTC: 500 in the
-> ~22:2x–22:5x window, 503 on both paths ~23:1x after envoy pod restarts,
-> 500/200 again at 23:48). The AuthPolicies report
-> Accepted/Enforced throughout, so the outage is silent from the policy API.
-> Envoy logs show the fetch failure (repeating `wasm.cc:319 Wasm remote code
-> fetch is unstable and may cause a crash` warnings) and, on the failing
-> loads, the task failure (`wasm log kuadrant-wasm-shim … : Task failed:
-> "0"`, context.cc:1160).
-> Expected: the envoy fetches the plugin from the in-cluster wasm server and
-> the filter chain loads; or the failure surfaces in a policy-visible way
-> instead of silently failing closed on all traffic.
+Retargeted 2026-11-25: the wedge is already filed upstream —
+[CONNLINK-1589](https://issues.redhat.com/browse/CONNLINK-1589), "The
+`openshift-ai-inference-istio` Gateway pod's Envoy proxy fails to load the
+`kuadrant-wasm-shim`" — status **Refinement** (not fixed), zero comments as of 2026-11-25. Reported by
+CableLabs on a related but distinct platform variant: OCP 4.20, OSSM3 servicemeshoperator3 v3.3.5, RHCL
+1.4.2, RHOAI 3.4.2, `openshift-ai-inference` gateway in `openshift-ingress`, wasm-shim failing on
+**cold start**, fail_closed → 503 or per-thread inconsistent blocking. Our evidence therefore goes as a
+**comment** on that issue, not a new one. What the comment adds beyond 1589: an independent reproduction
+on OCP 5.0.1 / RHCL 1.5.0 / sail-via-ingress-operator (no servicemeshoperator3); the
+"(in progress)→(cached)" race variant vs the cold-start variant; the full fail-open install-order window
+that preceded the wedge (cross-ref CONNLINK-1590, RHOAIENG-67925); the gateway-pod-bounce remedy; the
+post-load authz failure consistent with the CONNLINK-1913 topology (headless authorization Service;
+authorino-operator 1.4.4 in that report) with our zero-requests + healthy-transport evidence; and the
+translation-layer observation (hash-named AuthConfig shards with fingerprint-hash hosts → authorino
+answers `Service not found`).
+
+Canonical paste-ready comment text — `/tmp/opencode/CONNLINK-1589-comment.md` is an exact copy of
+everything below the rule.
+
+---
+
+**Independent second reproduction — different platform variant, new trigger path, and a post-load follow-on**
+
+Environment: cluster `cluster.nightly.rhai-tmm.dev` — OpenShift **5.0.1**, RHCL **1.5.0** (CSVs cluster-wide,
+OLMv1-style), RHOAI `rhods-operator.3.6.0` nightly (catalog digest `sha256:cb18b636…`). Gateway API provider is the
+**ingress-operator embedded sail** (no servicemeshoperator3 on this platform), gateway `openshift-ai-inference` in
+`openshift-ingress` — the same logical gateway (named `openshift-ai-inference-istio` in this report). The
+authorino-operator image is digest-pinned (`registry.redhat.io/rhcl-1/authorino-rhel9-operator@sha256:dd4629ca…`,
+version not tagged); its `<name>-authorino-authorization` Service is **headless (ClusterIP: None)** — the
+CONNLINK-1913 topology (headless authorization Service; authorino-operator 1.4.4 in that report). First observed
+2026-11-19 on a separate rig (same platform versions), same failure signature immediately after an
+operator-pod-bounce remedy for the cached dependency probe (RHOAIENG-67925) re-enabled AuthPolicy enforcement; the
+OOM-re-render churn trigger appeared a day later (2026-11-20), and an istiod bounce healed the wasm load there. What
+follows is the second, independent reproduction, with a different trigger.
+
+**Trigger path — new here: a fail-open window preceding the wasm wedge (cf. CONNLINK-1590).** The kuadrant-operator
+pod predated the inference GatewayClass/Gateway by roughly 3 hours (manual install, no ordering gate), so the
+operator cached the provider probe: the gateway AuthPolicy sat at `Accepted=False reason=MissingDependency`
+("[Gateway API provider (istio / envoy gateway)] is not installed, please restart Kuadrant Operator pod once
+dependency has been installed" — the cached-probe class also seen in RHOAIENG-67925) and the gateway was **silently
+unenforced (fail-open)** — `GET /llm/<model>/v1/models` returned **200 anonymously from the public internet** (the
+gateway ELB's port 80 answered 200 with an arbitrary `Host:` header, verified from outside the cluster). That is the
+CONNLINK-1590 install-order failure mode (RHCL before istio → AuthPolicies not accepted) with a worse outcome than
+its "degraded" state: the policy exists and nothing enforces it.
+
+**Remedy sequence:** created the `kuadrant-system` namespace plus a barebones `Kuadrant` CR (`spec: {}`) → authorino +
+limitador Running in ~20s → policy still MissingDependency (stale cached probe) → deleted
+`kuadrant-operator-controller-manager` → `Accepted=True` within ~45s.
+
+**The wedge then fired as in this issue — in a new variant.** The Kuadrant EnvoyFilters
+(`kuadrant-auth-openshift-ai-inference`, `kuadrant-openshift-ai-inference`) materialized on the gateway and envoy
+logged:
+
+```
+createWasm: failed to load (in progress) from http://kuadrant-operator-wasm.openshift-operators.svc.cluster.local:8082/plugin.wasm
+createWasm: failed to load (cached) from http://kuadrant-operator-wasm.openshift-operators.svc.cluster.local:8082/plugin.wasm
+Plugin kuadrant-wasm-shim failed to load
+critical envoy wasm ... Plugin configured to fail closed failed to load
+```
+
+→ all governed traffic **500**, keyless and valid-SA-token requests alike. Where this issue's report is a
+**cold-start** failure (OSSM3 via servicemeshoperator3 v3.3.5, RHCL 1.4.2), ours is the **"(in progress) → (cached)"
+race** variant on RHCL 1.5.0 / OCP 5.0.1 / sail-via-ingress-operator: the failed first load poisons the cache and
+every subsequent attempt fails instantly from it.
+
+Server side verified healthy — envoy-internal again, ruling out the
+[kuadrant-operator#2234](https://github.com/Kuadrant/kuadrant-operator/issues/2234) NetworkPolicy class: the wasm URL
+returns **HTTP 200 / 5,465,709 bytes** from an unrelated pod, and the NetworkPolicies are non-blocking (gateway pods
+carry an explicit allow-all egress NetworkPolicy; the authorino NetworkPolicy allows `openshift-ingress → :50051`).
+
+**Bounce remedy for the load race — a new, load-bearing divergence for the owning team:** on the 2026-11-19 rig the
+operator pod-bounce alone was never sufficient and an `istiod-openshift-gateway` bounce was required (the failed-load
+poison lived in the sail control plane's cached translation); on this rig, bouncing the gateway pods alone (with the
+wasm URL verified serving) sufficed — the shim loaded cleanly, no failed-load criticals in the envoy logs. The
+persistence mechanism may therefore differ between the two observations: the control-plane translation cache appears
+to behave per-envoy here, or the race window differs. Governance proceeds to the authz call, where the follow-on
+below bites.
+
+**Follow-on (post-load; distinct from the load race): even with the shim loaded, every authz CheckRequest fails.**
+`wasm log kuadrant-wasm-shim …: gRPC status code is not OK` → 500 for keyless and valid-SA-token requests alike, and
+**authorino receives zero authz requests** (0 log lines). Not RBAC (the authorino SA can create
+tokenreviews/subjectaccessreviews); not latency (failures are instant, 70–100ms, vs the 200ms plugin timeout).
+Transport verified end-to-end: an additively-created Envoy cluster `kuadrant-auth-service` (STRICT_DNS) resolves the
+authorino pod IP with `health_flags::healthy`. The headless `<name>-authorino-authorization` Service matches the
+CONNLINK-1913 mechanism exactly (headless → compiled ORIGINAL_DST with no endpoints → gRPC fails without any
+connection attempt; authorino-operator 1.4.4 per that issue). Our variant adds: even a **statically-defined healthy
+cluster** does not fix it, suggesting the wasm-shim's `type: dynamic` service resolution also breaks against
+headless/authorino topologies.
+
+**Translation-layer observation** (for this issue or a CONNLINK-1913 follow-up): the gateway AuthPolicy translates
+into **12 hash-named authorino AuthConfig shards whose `spec.hosts` are the policy-fingerprint hash** (verified on a
+from-scratch AuthPolicy delete/recreate), while the wasm-shim's CheckRequest carries the real request host —
+authorino's host-based lookup then answers `Service not found`. Verified via authorino's HTTP auth interface on port
+5001: `POST /<hash>/check` → 404; `POST /check` → 404 `X-Ext-Auth-Reason: Service not found`.

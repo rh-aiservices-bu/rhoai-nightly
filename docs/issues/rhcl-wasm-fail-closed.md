@@ -138,6 +138,64 @@ RHCL 1.5.1 (paired wasm-shim 0.15.0 + authorino 0.28.0) + istiod bounce is
 the expected full unblock on 2026-11-24; test tracker CONNLINK-2003 was
 still New as of 2026-11-22, so the date is at risk.
 
+## Second reproduction (2026-11-25) — new trigger path, same wedge
+
+Reproduced on a second rig, `cluster.nightly.rhai-tmm.dev` (OCP 5.0.1, RHCL
+1.5.0 — the same platform versions as the 2026-11-19 observation; the rig
+still ran RHCL 1.5.0, so the 1.5.1 unblock expected above was not in place
+when this fired). "Second rig" is literal, not a re-observation on the same
+cluster: the 2026-11-19 sighting (see **Found**) predates this cluster's
+existence — `cluster.nightly.rhai-tmm.dev` was installed 2026-11-24 (nodes
+aged <1h at first contact), so the 11-19 observation on `nightly.rhai-tmm.dev`
+was necessarily a different (since-retired) rig. The trigger path is new and
+involves neither OOM churn nor a prior §E1 remedy: **the kuadrant-operator
+pod predated the inference GatewayClass/Gateway by roughly 3 hours** (pod
+ages when observed ~21:25Z: operator 4h31m, Gateway ~70m) — a manual install
+with no ordering gate, the trigger condition observed on this rig; the repo's
+GitOps path closes the same bootstrap race with the wave-ordering documented
+in the `components/operators/connectivity-link/gatewayclass.yaml` header
+(see workarounds.md §E1, Prevention).
+
+- **Fail-open pre-remedy state:** the operator cached the provider probe, so
+  the gateway AuthPolicy reported `Accepted=False reason=MissingDependency`
+  ("[Gateway API provider (istio / envoy gateway)] is not installed, please
+  restart Kuadrant Operator pod once dependency has been installed" — the
+  RHOAIENG-67925 cached-probe class), and the gateway was **silently
+  unenforced (fail-open)**: `GET /llm/<model>/v1/models` returned **200
+  anonymously from the public internet** — the ELB's port 80 answered 200
+  with an arbitrary `Host:` header — while the policy was in place. The same
+  exposure the 2026-11-19 incident saw on `maas.apps`, here measured from
+  outside the cluster.
+- **Remedy applied:** created the `kuadrant-system` namespace plus a barebones
+  `Kuadrant` CR (`spec: {}`) → authorino + limitador Running in ~20s. The
+  policy still reported MissingDependency (the stale cached probe), so per
+  the §E1 remedy the `kuadrant-operator-controller-manager` pod (ns
+  `openshift-operators`) was deleted → **Accepted=True within ~45s**.
+- **The wasm wedge fired identically:** the Kuadrant EnvoyFilters
+  `kuadrant-auth-openshift-ai-inference` and `kuadrant-openshift-ai-inference`
+  materialized on the gateway, and envoy logged the same failure signature:
+  `critical envoy wasm ... Plugin configured to fail closed failed to load`,
+  `createWasm: failed to load (cached) from
+  http://kuadrant-operator-wasm.openshift-operators.svc.cluster.local:8082/plugin.wasm`,
+  `Plugin kuadrant-wasm-shim failed to load` → **all governed traffic 500**,
+  verified both keyless and with a valid Kubernetes SA bearer token.
+- **Server side verified healthy again:** the wasm URL returns HTTP 200,
+  5,465,709 bytes, fetched from an unrelated pod, and the NetworkPolicies in
+  `openshift-operators`/`kuadrant-system` are not blocking — the same "server
+  verified serving, still fails envoy-internally" signature as the original
+  observation, again ruling out the kuadrant-operator#2234 NetworkPolicy
+  class.
+- **State kept:** enforcement (fail-closed — secure, bricked) per the
+  honest-state doctrine in the Status block; the measured public-internet
+  exposure above makes an ELB security-group lockdown recommended regardless.
+
+What this second reproduction adds: the wedge is not specific to
+`maas-default-gateway` (it fires on the platform inference gateway too), it
+follows a plain §E1 pod-bounce with no churn episode in between, and the
+fail-open pre-remedy state reproduces end-to-end — any RHCL install that
+precedes its GatewayClass leaves the gateway wide open until the operator pod
+is bounced.
+
 ## Detection
 
 ```bash

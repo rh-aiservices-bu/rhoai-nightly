@@ -5,8 +5,8 @@ metadata:
   namespace: openshift-marketplace
 spec:
   sourceType: grpc
-  image: quay.io/rhoai/rhoai-fbc-fragment:rhoai-3.6-nightly
-  displayName: RHOAI 3.6 Nightly
+  image: quay.io/rhoai/rhoai-fbc-fragment:rhoai-3.7-ea.1-nightly
+  displayName: RHOAI 3.7 EA1 Nightly
   publisher: RHOAI Dev
   updateStrategy:
     registryPoll:

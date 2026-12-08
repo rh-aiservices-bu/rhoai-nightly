@@ -287,13 +287,13 @@ To change the RHOAI version, edit `components/operators/rhoai-operator/base/cata
 ```yaml
 # catalogsource.yaml - change the image tag
 spec:
-  image: quay.io/rhoai/rhoai-fbc-fragment:rhoai-3.6-nightly
-  displayName: RHOAI 3.6 Nightly
+  image: quay.io/rhoai/rhoai-fbc-fragment:rhoai-3.7-ea.1-nightly
+  displayName: RHOAI 3.7 EA1 Nightly
 ```
 
-The subscription channel is set in `components/operators/rhoai-operator/base/patch-channel.yaml` (currently **`stable-3.x`** — the `rhoai-3.6-nightly` head is `rhods-operator.3.6.0`, skipRange `>=3.5.0 <3.6.0`. EA builds ship only on `beta`; switch to `beta` when tracking an `-ea.N-nightly` tag).
+The subscription channel is set in `components/operators/rhoai-operator/base/patch-channel.yaml` (currently **`beta`** — the `rhoai-3.7-ea.1-nightly` head is `rhods-operator.3.7.0-ea.1`, skipRange `>=3.6.0 <3.7.0`, and EA builds ship only on `beta`. Switch back to `stable-3.x` when tracking a GA `rhoai-3.x-nightly` tag; note the 3.7 catalogs' `stable-3.x` still tops out at 3.5.x, so it would install 3.5).
 
-**Floating tag vs digest pin:** `main` tracks the floating `:rhoai-3.6-nightly` tag so a fresh install always gets the newest nightly. Pin a digest (`rhoai-fbc-fragment@sha256:...`) only on a test branch, and only when one run must map to exactly one build (e.g. a ledger audit); revert it before merging.
+**Floating tag vs digest pin:** `main` tracks a floating nightly tag (`:rhoai-3.6-nightly`; the `rhoai-3.7` branch tracks `:rhoai-3.7-ea.1-nightly`) so a fresh install always gets the newest nightly. Pin a digest (`rhoai-fbc-fragment@sha256:...`) only on a test branch, and only when one run must map to exactly one build (e.g. a ledger audit); revert it before merging.
 
 ```bash
 # After editing, commit and push
@@ -307,6 +307,7 @@ make restart-catalog  # Force catalog pod to pull new image
 ```
 
 **Catalog image examples:**
+- `quay.io/rhoai/rhoai-fbc-fragment:rhoai-3.7-ea.1-nightly` (the 3.7 EA1 nightly track; channel `beta`)
 - `quay.io/rhoai/rhoai-fbc-fragment:rhoai-3.6-nightly` (the 3.6 z-stream nightly track; channel `stable-3.x`)
 - `quay.io/rhoai/rhoai-fbc-fragment:rhoai-3.6-ea.2-nightly` (an EA nightly track; channel `beta`)
 - `quay.io/rhoai/rhoai-fbc-fragment:rhoai-3.5-nightly` (the previous 3.5 z-stream nightly track; channel `stable-3.x`)

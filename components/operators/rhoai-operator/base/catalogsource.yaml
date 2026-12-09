@@ -5,7 +5,10 @@ metadata:
   namespace: openshift-marketplace
 spec:
   sourceType: grpc
-  image: quay.io/rhoai/rhoai-fbc-fragment:rhoai-3.7-ea.1-nightly
+  # TEMP audit pin: the 2026-12-04 rhoai-3.7-ea.1-nightly build, so the
+  # 3.7 release audit maps to one build. Revert to :rhoai-3.7-ea.1-nightly
+  # before merging.
+  image: quay.io/rhoai/rhoai-fbc-fragment@sha256:ba24f385de92ab18cb72d0e451835a45fa7fbe8d1cde006c0585d966202e5669
   displayName: RHOAI 3.7 EA1 Nightly
   publisher: RHOAI Dev
   updateStrategy:

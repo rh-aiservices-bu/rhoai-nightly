@@ -132,6 +132,22 @@ to the audited build via OLM. Upgrade-only ledger entries (e.g. 3.6's
 `upgrade-36-*`) can only be verified here. Note the customer path
 (previous GA → new) is the one that matters.
 
+Concretely:
+
+1. Install the previous line from `main` (`GITOPS_BRANCH=main`, floating GA
+   tag) with everything on — MaaS + GPU model, observability, evalhub.
+2. Create tenant state the upgrade could break: a Gen AI playground, a
+   workbench, a DSPA pipeline run, a MaaS API key + subscription, and open the
+   Observability / Usage dashboards once.
+3. Upgrade by following the `upgrade-rhoai-nightly` skill's Phase 2 + Step
+   5.5 (sync-disable → point `instance-rhoai` / `rhoai-operator` at the
+   release branch with `GITOPS_BRANCH=<branch> make deploy` → `make
+   restart-catalog` → watch the CSV), with a background health monitor.
+4. Run its Step 5.5 sweep, every upgrade-only Detection, and diff the tenant
+   state; record results in AUDIT.md and the ledger exactly as in Phase E.
+5. Note the elapsed downtime of the dashboard and MaaS gateway (the numbers
+   the production upgrade window needs).
+
 ## Phase G — Write up
 
 1. `docs/workarounds.md` header: add an audit paragraph (date, cluster, OCP,

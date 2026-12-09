@@ -1,5 +1,8 @@
 # 3.6 upgrade: AIPipelines can't adopt DSPO ServiceMonitor still owned by DataSciencePipelines
 
+> **2026-12-08:** not verifiable on the fresh 3.7.0-ea.1 install (vcb4l,
+> AIPipelinesReady=True). Needs an in-place upgrade to re-check.
+
 **Jira: NOT FILED** — filing target: RHOAIENG (rhods-operator AI Pipelines
 module / DataSciencePipelines → AIPipelines migration). This file is the
 ready-to-file draft.

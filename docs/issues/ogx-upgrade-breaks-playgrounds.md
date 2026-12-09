@@ -1,5 +1,9 @@
 # In-place ogx operator upgrade breaks every pre-existing Playground: stale ca-bundle volume + ClusterRole lacks configmaps/delete
 
+> **Re-confirmed 2026-12-08** on RHOAI 3.7.0-ea.1 (`rhoai-3.7-ea.1-nightly` @`sha256:ba24f385`, fresh install on cluster-vcb4l, OCP 4.22.22, RHCL 1.4.3): `ogx-k8s-operator-manager-role`
+> configmaps verbs are still `create,get,list,patch,update,watch` (no
+> `delete`). Symptom half still needs an in-place ogx upgrade to observe.
+
 **Jira: NOT FILED** — filing target: RHOAIENG/RHAIENG, component OGX/Gen AI. This file is the ready-to-file draft.
 
 > **Status check 2026-08-05:** unfixed everywhere. The cleanup code exists

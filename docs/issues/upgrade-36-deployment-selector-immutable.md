@@ -1,5 +1,8 @@
 # 3.6 upgrade: component Deployment selectors changed — Ray and TrustyAI operators never upgrade
 
+> **2026-12-08:** not verifiable on the fresh 3.7.0-ea.1 install (vcb4l, DSC
+> Ready=True, Ray/TrustyAI Ready). Needs an in-place upgrade to re-check.
+
 **Jira: NOT FILED** — filing target: RHOAIENG (rhods-operator platform /
 module deploy; affects the Ray and TrustyAI modules). This file is the
 ready-to-file draft.

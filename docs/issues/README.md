@@ -34,7 +34,9 @@ Working rules:
 | [upgrade-36-deployment-selector-immutable.md](upgrade-36-deployment-selector-immutable.md) | **NOT FILED** — target RHOAIENG (rhods-operator platform/module deploy) | Open — found n56g8 2026-10-16 on the in-place 3.6.0-ea.2 → 3.6.0 upgrade (both 10-15 and 10-16 `rhoai-3.6-nightly` builds): `kuberay-operator` and `trustyai-service-operator-controller-manager` can't be patched (`spec.selector` immutable — injected `part-of`/`app.opendatahub.io/<c>` labels dropped from the selector), stay on ea.2 images; DSC `Ready=False`. **Verify the 3.5 → 3.6 path before filing** |
 | [upgrade-36-aipipelines-servicemonitor-owner.md](upgrade-36-aipipelines-servicemonitor-owner.md) | **NOT FILED** — target RHOAIENG (AI Pipelines module migration) | Open — same upgrade: leftover `DataSciencePipelines` CR still controls the DSPO ServiceMonitor, so `AIPipelines` reports `MonitoringReconcileFailed`; DSC `Ready=False`. Verify the 3.5 → 3.6 path before filing |
 | [servicemonitors-tls-servername-platform-prometheus.md](servicemonitors-tls-servername-platform-prometheus.md) | **NOT FILED** — target RHOAIENG (monitoring + trainer / model-registry / odh-model-controller / ogx) | Open — 3.6.0 GA moved `redhat-ods-applications` to platform monitoring; 7 component metrics targets `up=0` on x509 name mismatches (stale upstream-namespace `serverName`; ogx monitor selector also matches other components' Services) |
-| [maas-usage-dashboard-total-suffix.md](maas-usage-dashboard-total-suffix.md) | **NOT FILED** — target RHOAIENG (maas-controller) | Open — `dashboard-3-maas-usage-admin` queries `*_total` (12 queries); Limitador (RHCL 1.4.3) exports the names without `_total` → Usage panels empty. Re-confirmed n56g8 2026-10-16 |
+| [maas-usage-dashboard-total-suffix.md](maas-usage-dashboard-total-suffix.md) | **NOT FILED** — target RHOAIENG (maas-controller) | Open (**3.6 only**) — `dashboard-3-maas-usage-admin` queries `*_total` (12 queries); Limitador (RHCL 1.4.3) exports the names without `_total` → Usage panels empty. Re-confirmed n56g8 2026-10-16. Gone on 3.7.0-ea.1 (2026-12-08): replaced by Loki-based `dashboard-4/5-maas-usage-logs*` |
+| [workbench-universal-cuda-image-dummy.md](workbench-universal-cuda-image-dummy.md) | **NOT FILED** — target RHOAIENG (Workbenches packaging) | Open — found vcb4l 2026-12-08 on 3.7.0-ea.1: `jupyter-universal-gpu-notebook:3.7` and `runtime-universal-gpu:universal-cuda` render image `dummy` (rhoai `params-latest.env` placeholder; CSV lacks the CUDA universal related image). Same gap in the 3.6.0 bundle — confirm on a 3.6 cluster before filing |
+| [odhdashboardconfig-deprecated-flag-cel-no-such-key.md](odhdashboardconfig-deprecated-flag-cel-no-such-key.md) | **NOT FILED** — target RHOAIENG (Dashboard CRD), low severity | Open — found vcb4l 2026-12-08 on 3.7.0-ea.1: 5 deprecated-field transition rules lack `has(oldSelf.x)`, so adding e.g. `externalModels` fails with a CEL `no such key` error instead of the deprecation message |
 
 ## Open Jiras backing carried workarounds
 
@@ -45,7 +47,8 @@ Working rules:
 | TelemetryPolicy NoSuchKey kills rate limiting | [CONNLINK-1300](https://redhat.atlassian.net/browse/CONNLINK-1300) **Closed / Won't Do 2026-09-11** | No fix coming — the safe-labels-only TelemetryPolicy config is **permanent guidance**, not a pending workaround |
 
 **Filing queue** (drafts ready in the files above; statuses re-checked
-2026-08-14, pruned 2026-10-16): gateway-elb-crosszone (OCPBUGS), D2b
+2026-08-14, pruned 2026-10-16, re-verified on 3.7.0-ea.1 2026-12-08 — adds
+workbench-universal-cuda-image-dummy and odhdashboardconfig-deprecated-flag-cel-no-such-key): gateway-elb-crosszone (OCPBUGS), D2b
 bearerTokenFile (RHOAIENG — cite #3812 + OCPBUGS-88022),
 TelemetryPolicy-removals (**standalone CONNLINK bug** — CONNLINK-1300 is
 Closed / Won't Do, so the comment route is gone), ogx-upgrade (RHAIENG — link

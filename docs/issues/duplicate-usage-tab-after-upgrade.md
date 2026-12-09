@@ -1,5 +1,11 @@
 # Observability dashboard shows two "Usage" tabs after an upgrade — one dead, and it hides the real one
 
+> **3.7 upgrade risk (2026-12-08):** 3.7 replaces `dashboard-3-maas-usage-admin`
+> with `dashboard-4-maas-usage-logs-admin` / `dashboard-5-maas-usage-logs`. If
+> the 3.6 dashboard is not cleaned up on a 3.6 → 3.7 upgrade, this same orphan
+> pattern recurs. Not verifiable on the fresh vcb4l install — check on the
+> first 3.6 → 3.7 upgrade.
+
 **Jira: NOT FILED** — this file is the ready-to-file draft. It contains **two
 separate bugs with different owners**, and they need **two filings**:
 

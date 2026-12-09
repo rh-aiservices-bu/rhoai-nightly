@@ -146,6 +146,37 @@ to the audited build via OLM. Upgrade-only ledger entries (e.g. 3.6's
    to revert the digest pin before merge.
 5. Update the project memory for this release line.
 
+## Lessons from previous runs
+
+- **3.7 EA1 (vcb4l, 2026-12-08):**
+  - Validate config CRDs, not just the DSC: 3.7's `OdhDashboardConfig` CRD
+    rejected a deprecated flag and blocked the whole `instance-rhoai` sync.
+    After the operator installs, diff our dashboard flags against the CRD
+    schema (`.spec.versions[].schema...dashboardConfig.properties`) and
+    server-side dry-run the rendered overlay.
+  - A failed ArgoCD sync keeps retrying the **old** revision after you push a
+    fix — remove `.operation` from the Application to let auto-sync pick up
+    the new commit.
+  - New OCP minors change `oc get` table columns (4.22 dropped InstallPlan
+    PHASE); scripts must read `.status` via jsonpath, not grep tables.
+  - Unattended runs: anything that can pop a GUI prompt (git HTTPS credential
+    helper → macOS keychain) hangs the run. Probe private repos over SSH with
+    `BatchMode=yes` first.
+  - `ObservabilityAvailable` lags up to one dashboard-operator resync
+    (~5 min) after Perses is up — don't call `Disabled` a regression early.
+  - `make diagnose` all-green is not the end of the bug hunt: the CUDA
+    workbench `dummy` image, failing ServiceMonitor targets (query platform
+    Prometheus `/api/v1/targets`) and per-project `bearerTokenFile` monitors
+    were only found by sweeping ImageStream `from.name`, target health and
+    `InvalidConfiguration` events by hand.
+  - Check a "new" bug against the previous release's bundle before calling it
+    a regression (the CUDA image gap was already in 3.6.0).
+  - GPU capacity: g6e.2xlarge in one AZ may return
+    `InsufficientInstanceCapacity` for a few minutes; the machine controller
+    retries on its own.
+  - Inference through MaaS uses the catalog contract: POST to the catalog
+    entry's `url` (bare gateway base) with the catalog `id` as `model`.
+
 ## AUDIT.md (live progress file)
 
 Keep `$LOGDIR/AUDIT.md` updated after every phase:

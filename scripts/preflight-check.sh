@@ -238,7 +238,9 @@ else
 fi
 
 # Warn about pending install plans (can block operator installs)
-PENDING_PLANS=$(oc get installplan -A --no-headers 2>/dev/null | grep -v "Complete" | grep -v "^$" || echo "")
+# Read .status.phase explicitly: OCP 4.22's default table dropped the PHASE
+# column, so grepping the table for "Complete" counted every plan as pending.
+PENDING_PLANS=$(oc get installplan -A -o jsonpath='{range .items[?(@.status.phase!="Complete")]}{.metadata.namespace}/{.metadata.name}{"\n"}{end}' 2>/dev/null | grep -v "^$" || echo "")
 if [[ -n "$PENDING_PLANS" ]]; then
     PENDING_COUNT=$(echo "$PENDING_PLANS" | wc -l | tr -d ' ')
     warn "Install Plans" "$PENDING_COUNT pending — may block operator installs (check manual approval)"

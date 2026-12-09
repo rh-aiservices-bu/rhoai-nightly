@@ -164,7 +164,7 @@ oc get llminferenceservice -n llm
 oc get maasmodelref -n llm -o custom-columns='NAME:.metadata.name,PHASE:.status.phase'
 ```
 
-GPU models take ~18-20 min (image pull ~8GB + vLLM model load). Non-GPU simulator is ~30 sec. NOTE: `make maas-model` exits 0 at ~17 min while the pod is still 1/2 and MaaSModelRef reports Unhealthy — exit 0 does NOT mean serving. Poll `oc get pods -n llm` to 2/2 before running any verification (workarounds.md §E2).
+GPU models take ~22-23 min on a cold node (image pull ~8GB + vLLM model load). Non-GPU simulator is ~30 sec. `make maas-model` waits for every container Ready plus the MaaSModelRef Ready (1800s GPU budget) and exits non-zero otherwise, so exit 0 means the model is serving (workarounds.md §E2, fixed 2026-12-08).
 
 Verify after completion:
 - LLMInferenceService Ready=True

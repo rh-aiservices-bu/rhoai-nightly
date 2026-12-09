@@ -12,42 +12,57 @@ spec:
   dashboardConfig:
     agentConfigManagement: true
     agentOps: true
+    agentOpsDeploy: true
     agentsCatalog: true
     aiAssetCustomEndpoints: true
+    aiSafety: true
     automl: true
     autorag: true
-    connectionTest: true
+    dataConnectHub: true
+    dataRegistry: true
     deploymentWizardYAMLViewer: true
     enablement: true
-    externalModels: true
     externalVectorStores: true
     featureStoreAdmin: true
+    genAiAgentDeployment: true
+    genAiAudioUpload: true
+    genAiImageUpload: true
+    genAiMcpRegistryServers: true
     genAiStudio: true
     genAiTracing: true
     globalProjectPrompts: true
     gpuaas: true
     guardrails: true
+    hardwareProfileDRA: true
+    inferencePriorityField: true
     llmGatewayField: true
     llmdTemplates: true
     mcpCatalog: true
     mcpRegistry: true
     modelAsService: true
+    modelCapabilities: true
+    mySubscriptions: true
+    nimServiceOperator: true
+    nimWizard: true
     observabilityDashboard: true
     projectRBAC: true
     promptManagement: true
     roleManagement: true
+    skillRegistry: true
     toolCalling: true
     trainingJobs: true
     vLLMDeploymentOnMaaS: true
+    workbenchesV2: true
     disableAdminConnectionTypes: false
+    disableAppLauncher: false
     disableBYONImageStream: false
     disableClusterManager: false
     disableCustomServingRuntimes: false
     disableDistributedWorkloads: false
     disableFeatureStore: false
     disableHome: false
-    disableISVBadges: false
     disableInfo: false
+    disableISVBadges: false
     disableKServe: false
     disableKServeAuth: false
     disableKServeMetrics: false
@@ -62,9 +77,9 @@ spec:
     disableNIMModelServing: false
     disablePerformanceMetrics: false
     disablePipelines: false
+    disableProjects: false
     disableProjectScoped: false
     disableProjectSharing: false
-    disableProjects: false
     disableServingRuntimeParams: false
     disableStorageClasses: false
     disableSupport: false

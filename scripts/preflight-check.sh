@@ -173,7 +173,10 @@ else
     BOOTSTRAP_REPO="${BOOTSTRAP_REPO:-https://github.com/rh-aiservices-bu/rh-aiservices-bu-bootstrap.git}"
     # Try HTTPS first, then convert to SSH if HTTPS fails (handles SSH-only auth setups)
     BOOTSTRAP_REPO_SSH=$(echo "$BOOTSTRAP_REPO" | sed 's|https://github.com/|git@github.com:|')
-    if git ls-remote "$BOOTSTRAP_REPO" HEAD &>/dev/null || git ls-remote "$BOOTSTRAP_REPO_SSH" HEAD &>/dev/null; then
+    # SSH first, non-interactive: an HTTPS probe of this private repo makes git
+    # ask the credential helper (a blocking macOS keychain dialog).
+    if GIT_SSH_COMMAND="ssh -o BatchMode=yes -o ConnectTimeout=10" git ls-remote "$BOOTSTRAP_REPO_SSH" HEAD &>/dev/null \
+        || GIT_TERMINAL_PROMPT=0 git ls-remote "$BOOTSTRAP_REPO" HEAD &>/dev/null; then
         pass "Credentials" "External Secrets mode (bootstrap repo accessible)"
     else
         fail "Credentials" "No QUAY_USER/QUAY_TOKEN and no access to bootstrap repo"
@@ -238,7 +241,9 @@ else
 fi
 
 # Warn about pending install plans (can block operator installs)
-PENDING_PLANS=$(oc get installplan -A --no-headers 2>/dev/null | grep -v "Complete" | grep -v "^$" || echo "")
+# Read .status.phase explicitly: OCP 4.22's default table dropped the PHASE
+# column, so grepping the table for "Complete" counted every plan as pending.
+PENDING_PLANS=$(oc get installplan -A -o jsonpath='{range .items[?(@.status.phase!="Complete")]}{.metadata.namespace}/{.metadata.name}{"\n"}{end}' 2>/dev/null | grep -v "^$" || echo "")
 if [[ -n "$PENDING_PLANS" ]]; then
     PENDING_COUNT=$(echo "$PENDING_PLANS" | wc -l | tr -d ' ')
     warn "Install Plans" "$PENDING_COUNT pending — may block operator installs (check manual approval)"

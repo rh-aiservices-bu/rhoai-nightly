@@ -1,5 +1,9 @@
 # Post-GA nightly FBCs reuse the GA CSV name — OLM can never deliver a nightly upgrade
 
+> **2026-12-08** on RHOAI 3.7.0-ea.1 (`rhoai-3.7-ea.1-nightly` @`sha256:ba24f385`, fresh install on cluster-vcb4l, OCP 4.22.22, RHCL 1.4.3): fresh-install baseline only
+> (`AtLatestKnown rhods-operator.3.7.0-ea.1`); the deadlock needs a same-name
+> catalog bump to observe — not re-verified in this audit.
+
 **Jira: NOT FILED** — filing target: RHOAI build/release engineering
 (RHOAI-Build-Config owns the FBC generation). This file is the ready-to-file
 draft.

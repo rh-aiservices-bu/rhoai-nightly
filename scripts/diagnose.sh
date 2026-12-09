@@ -112,7 +112,10 @@ if [[ -n "${QUAY_USER:-}" ]] && [[ -n "${QUAY_TOKEN:-}" ]]; then
 else
     BOOTSTRAP_REPO="${BOOTSTRAP_REPO:-https://github.com/rh-aiservices-bu/rh-aiservices-bu-bootstrap.git}"
     BOOTSTRAP_REPO_SSH=$(echo "$BOOTSTRAP_REPO" | sed 's|https://github.com/|git@github.com:|')
-    if git ls-remote "$BOOTSTRAP_REPO" HEAD &>/dev/null || git ls-remote "$BOOTSTRAP_REPO_SSH" HEAD &>/dev/null; then
+    # SSH first, non-interactive: an HTTPS probe of this private repo makes git
+    # ask the credential helper (a blocking macOS keychain dialog).
+    if GIT_SSH_COMMAND="ssh -o BatchMode=yes -o ConnectTimeout=10" git ls-remote "$BOOTSTRAP_REPO_SSH" HEAD &>/dev/null \
+        || GIT_TERMINAL_PROMPT=0 git ls-remote "$BOOTSTRAP_REPO" HEAD &>/dev/null; then
         pass "Credentials" "External Secrets mode (bootstrap repo accessible)"
     else
         fail "Credentials" "No QUAY_USER/QUAY_TOKEN and no bootstrap repo access"

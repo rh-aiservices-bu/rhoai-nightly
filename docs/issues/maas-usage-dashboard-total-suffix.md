@@ -1,5 +1,13 @@
 # MaaS Usage dashboard queries `*_total` metric names Limitador doesn't export
 
+> **3.6-only (2026-12-08).** On RHOAI 3.7.0-ea.1 (`rhoai-3.7-ea.1-nightly` @`sha256:ba24f385`, fresh install on cluster-vcb4l, OCP 4.22.22, RHCL 1.4.3) `dashboard-3-maas-usage-admin` no longer
+> exists: the MaaS usage views were rebuilt as `dashboard-4-maas-usage-logs-admin`
+> / `dashboard-5-maas-usage-logs` on a **Loki** datasource (usage logs, see
+> `DSCI.spec.monitoring.usageLogs`), so the `_total` mismatch cannot occur on
+> 3.7. Limitador still exports the names without `_total`
+> (`count(authorized_hits)=2`, `count(authorized_hits_total)=0`). Keep this
+> entry for the 3.6 z-stream (main) and file it against 3.6.
+
 **Jira: NOT FILED** — filing target: RHOAIENG (maas-controller, which owns the
 `dashboard-3-maas-usage-admin` PersesDashboard). This file is the
 ready-to-file draft.

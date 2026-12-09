@@ -110,8 +110,40 @@ Then check if `clusters` is behind `origin/main` (rev-list count > 0):
    - Ask user: "Delete old subscription/CSV for a clean install? (Recommended when skipping versions or switching channels)"
    - Store the user's answer for use in Phase 2
 
+**Release-line check (minor or EA→GA jumps, e.g. 3.6 → 3.7):** compare the
+installed CSV's `X.Y` with the target tag's `X.Y`, and the installed
+qualifier (`ea.N` vs none) with the target's. If either differs, this is a
+**line change**, not a nightly bump:
+
+1. **Audit first.** The new line must already have been through the
+   `audit-rhoai-release` skill on a scratch cluster, and its release branch
+   (e.g. `rhoai-3.7`, carrying the config changes the new CRDs require) must
+   be merged to `main` and rebased into `clusters`. If not, stop and tell the
+   user — upgrading production onto an unaudited line is how the 3.7
+   `OdhDashboardConfig` CEL rejection (`docs/issues/odhdashboardconfig-deprecated-flag-cel-no-such-key.md`)
+   would block the whole `instance-rhoai` sync mid-upgrade.
+2. **Channel may change** — this is the one case the "do not change the
+   channel" rule bends. EA builds ship only on `beta`; GA nightlies on
+   `stable-3.x`. Verify which channel actually carries the target head in the
+   **new** catalog (a newer catalog's `stable-3.x` can still top out at an
+   older minor — the 3.7 EA catalogs' `stable-3.x` head was 3.5.4):
+   ```
+   oc get packagemanifest -n openshift-marketplace -l catalog=rhoai-catalog-nightly \
+     -o jsonpath='{range .items[?(@.metadata.name=="rhods-operator")].status.channels[*]}{.name}: {.currentCSV}{"\n"}{end}'
+   ```
+   (This lists the catalog the cluster runs *now*; for the target catalog use
+   the audit's FBC extract or the release branch's `patch-channel.yaml`.)
+3. **Check the skipRange** of the target bundle covers the installed version
+   (e.g. `>=3.6.0 <3.7.0`); if not, OLM has no edge and only the clean
+   reinstall works.
+4. **Snapshot tenant state** before the upgrade so Phase 3 can prove it
+   survived: `oc get notebooks,llminferenceservices,dspa,maasmodelref -A`,
+   playground ConfigMaps, and the dashboard's PersesDashboard names
+   (`oc get persesdashboards.perses.dev -A -o name`).
+
 **Report to user:**
 - Cluster URL and OCP version
+- Line change: yes/no (and whether the release audit + branch merge is done)
 - Current RHOAI CSV version
 - Current catalog image (from pod)
 - Target image (from arguments)
@@ -292,6 +324,24 @@ Check for and remediate each of these — pods "Running" is NOT sufficient:
    MaaS gateway must return in <1s, not hang to the client's --max-time.
 5. **Tenant impact:** existing playgrounds break (ogx upgrade issue) — comms
    before the window; MaaS API keys survive.
+6. **Upgrade-only ledger entries.** Run the `## Detection` block of every
+   `docs/issues/` entry that can only reproduce on an in-place upgrade — at
+   minimum (grep the README for "upgrade" to catch newer ones):
+   - `upgrade-36-deployment-selector-immutable.md` (kuberay / trustyai selector)
+   - `upgrade-36-aipipelines-servicemonitor-owner.md` (DSP ServiceMonitor owner)
+   - `duplicate-usage-tab-after-upgrade.md` (duplicate / orphaned
+     PersesDashboards — 3.7 renamed the MaaS usage dashboards, so an upgrade
+     from 3.6 is exactly the case that can leave the old ones behind)
+   - `ogx-upgrade-breaks-playgrounds.md` (full symptom, not just the RBAC half)
+   Fresh-install audits mark these "not verifiable"; this upgrade is the only
+   evidence we get, so record every result.
+7. **Stuck ArgoCD sync after a config fix.** If `instance-rhoai` (or any app)
+   failed to sync against the new CRDs and you push a fix, ArgoCD keeps
+   retrying the **old** revision. Clear it:
+   `oc patch application.argoproj.io/<app> -n openshift-gitops --type=json -p '[{"op":"remove","path":"/operation"}]'`
+8. **OLM state:** read InstallPlan phases with jsonpath — OCP 4.22 dropped the
+   PHASE column from the default table:
+   `oc get installplan -n redhat-ods-operator -o jsonpath='{range .items[*]}{.metadata.name} {.status.phase}{"\n"}{end}'`
 
 **Step 6: Re-enable auto-sync**
 ```
@@ -336,6 +386,29 @@ oc get pods -n redhat-ods-operator --no-headers
 - Individual component conditions with status `False` and reason `Removed` are expected (disabled components)
 - Any component with status `False` and reason other than `Removed` is a warning
 
+**Tenant survival (line changes):** re-run the Phase 0 snapshot and diff it.
+Anything missing, NotReady, or duplicated is an upgrade bug, not noise.
+
+### Phase 4: Record findings (the bug is the deliverable)
+
+Every upgrade surfaces product bugs; an upgrade without ledger updates is
+unfinished. For each problem hit in Steps 4–5.5 or Phase 3:
+
+1. **Known entry:** add a dated "Re-confirmed <date> on <from> → <to>
+   (<cluster>)" note under the title of its `docs/issues/` file, or mark it
+   fixed with evidence (and retire it per the README).
+2. **New bug:** root-cause it, then create `docs/issues/<slug>.md` (symptom,
+   root cause, detection, expected, ready-to-file draft marked **NOT FILED**),
+   add a row to `docs/issues/README.md` + the filing queue, and a
+   product-facing row in `docs/known-issues.md`. Check the previous release's
+   bundle before calling it a regression.
+3. **Hand remediation** (e.g. deleting a Deployment for the selector bug) is
+   recorded in the issue file as the workaround that was needed — never turned
+   into repo automation unless the rig cannot keep testing without it
+   (`docs/workarounds.md` rules apply: Temporary, Jira, remove-when).
+4. Commit the ledger changes on `clusters` (or a branch for `main`) and tell
+   the user which drafts are ready to file. Do not file them yourself.
+
 ### Final Report
 
 Summarize the upgrade result:
@@ -348,6 +421,8 @@ Summarize the upgrade result:
 - Routes available
 - Console banner text
 - Any warnings or issues encountered
+- Ledger changes: entries re-confirmed / fixed / new drafts ready to file
+- Tenant state diff (line changes)
 
 ### Rollback (if needed)
 

@@ -1,5 +1,10 @@
 # TelemetryPolicy label REMOVALS never propagate to the wasm config (RHCL 1.4.2)
 
+> **Re-confirmed 2026-12-08** on RHOAI 3.7.0-ea.1 (`rhoai-3.7-ea.1-nightly` @`sha256:ba24f385`, fresh install on cluster-vcb4l, OCP 4.22.22, RHCL 1.4.3): label add reached
+> `EnvoyFilter/kuadrant-maas-default-gateway` in **5s**; after removal it was
+> **still present at 300s** while the policy reported Accepted=True,
+> Enforced=True. Delete + ArgoCD recreate cleared it.
+
 **Jira: NOT FILED** — filing target: CONNLINK (RHCL). This file is the
 ready-to-file draft. **File it as a standalone CONNLINK bug**, citing
 [CONNLINK-1300](https://redhat.atlassian.net/browse/CONNLINK-1300) as related

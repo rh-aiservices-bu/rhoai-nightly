@@ -80,6 +80,28 @@ removed as soon as a nightly ships the fix.
 > `openshift.io/cluster-monitoring` from `redhat-ods-applications` — 3.6.0 GA
 > sets it there on every DSCI reconcile, so scrubbing only fought the operator.
 > Still carried and still needed: A5, A6, A11, B, C2, E1, E2, F1, F2.
+>
+> **Release audit (3.7 EA1): 2026-12-08** — fresh install on cluster-vcb4l
+> (**OCP 4.22.22**, us-east-2 a/b/c, masters m6a.4xlarge 64Gi), catalog
+> `rhoai-3.7-ea.1-nightly` digest-pinned to `ba24f385` (built 2026-12-04),
+> CSV `rhods-operator.3.7.0-ea.1` on channel **`beta`** (the 3.7 catalogs'
+> `stable-3.x` still tops out at 3.5.4), RHCL 1.4.3. Scope: base + GPU
+> (L40S) + MaaS with gpt-oss-20b + observability + evalhub — run with the new
+> `audit-rhoai-release` skill. Result: DSC Ready=True on a fresh install,
+> `make maas-verify` all-pass (before and after observability), gpt-oss-20b
+> 10/10 through the gateway, `make diagnose` 47/0/0. **Verdicts:** A5 keep
+> (1773Mi of the 2Gi default with 24 apps), A6 keep (permanent), A11 keep
+> (precondition absent on this 3-AZ cluster; LB still a classic ELB), E1 keep
+> (fired again during `make maas`), **E2 fixed in the repo** (third identical
+> repro → `setup-maas-model.sh` now waits for container readiness and fails
+> loudly), A13 stays retired (`ObservabilityAvailable=True` without a patch,
+> after the dashboard-operator's 5-min resync). Repo changes needed for 3.7:
+> channel `beta`, dashboard flags (3.7 rejects the deprecated
+> `externalModels`), and two OCP-4.22 / unattended-run script fixes
+> (preflight InstallPlan phase, SSH-first bootstrap probe). Ledger: 2 new
+> issues, 7 re-confirmed, the MaaS Usage `_total` entry scoped to 3.6
+> (3.7's usage dashboards are Loki-based), 4 upgrade-only entries not
+> verifiable on a fresh install.
 
 ---
 
@@ -170,7 +192,8 @@ removed as soon as a nightly ships the fix.
 - **File:** `bootstrap/argocd-instance/patch-controller-resources.yaml`
 - **Without it:** app-controller OOMKills at the operator-default 2Gi with the
   full app set (measured ~2.2Gi steady; 1932Mi on fresh g767p 2026-08-05
-  before MaaS/observability apps even landed). **Permanent** sizing.
+  before MaaS/observability apps even landed; **1773Mi with 24 apps on fresh
+  vcb4l 2026-12-08**, 3.7 EA1 — 87% of the 2Gi default). **Permanent** sizing.
 
 ### A6. Catalog re-resolution guards — `restart-catalog.sh`
 
@@ -303,6 +326,16 @@ oc delete pod  -n openshift-operators -l control-plane=controller-manager,app=ku
 condition to materialize, then bounces the pod on the known message).
 
 ### E2. `make maas-model` times out on gpt-oss-20b (cold image cache)
+
+> **Fixed in the repo 2026-12-08.** Third identical repro on vcb4l (3.7 EA1,
+> L40S): exit 0 at 17.5 min with the pod 0/2 → 1/2 and the MaaSModelRef
+> `Unhealthy`, serving at ~23 min. Root cause was in our script, not just the
+> budget: it treated pod STATUS=Running as done (vLLM is Running at 1/2 while
+> it loads) and only warned when the 120s MaaSModelRef wait expired.
+> `setup-maas-model.sh` now waits for every container Ready, gives GPU models
+> 1800s and the MaaSModelRef 300s, and **exits non-zero** if either never
+> becomes Ready. Kept below for history; remove this entry once a fresh
+> install has run the new script end-to-end on a cold node.
 
 The wait budget (900s) is shorter than a cold pull + vLLM load (~18 min: two
 large images then engine init). If there's no CrashLoop/ImagePull error it's

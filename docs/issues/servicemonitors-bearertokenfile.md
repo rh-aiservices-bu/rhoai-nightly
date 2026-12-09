@@ -1,5 +1,12 @@
 # Two operator ServiceMonitors rejected by UWM (`bearerTokenFile`) — controller metrics silently unscraped
 
+> **Re-confirmed 2026-12-08** on RHOAI 3.7.0-ea.1 (`rhoai-3.7-ea.1-nightly` @`sha256:ba24f385`, fresh install on cluster-vcb4l, OCP 4.22.22, RHCL 1.4.3): `redhat-ai-gateway-infra/maas-api-metrics`
+> is still rejected for `bearerTokenFile`, as are the jobset and otel
+> monitors. **Scope grows:** the per-project DSPA monitor is rejected too —
+> `evalhub-tenant/ds-pipeline-dspa` ("accesses file system via bearer token
+> file"), i.e. every `DataSciencePipelinesApplication` in any user project
+> ships an unscrapable ServiceMonitor.
+
 > **Re-scoped 2026-10-16** (n56g8, RHOAI 3.6.0 GA): GA labels
 > `redhat-ods-applications` `openshift.io/cluster-monitoring=true`, so the
 > RHOAI monitors there moved to **platform** Prometheus and UWM no longer

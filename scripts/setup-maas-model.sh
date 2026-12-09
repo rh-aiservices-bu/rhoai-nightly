@@ -314,11 +314,13 @@ log_step "Waiting for models to be ready"
 # Wait for pods
 log_info "Waiting for model pods..."
 TIMEOUT=300
-# GPU models need more time (image pull ~8GB + vLLM model loading)
+# GPU models need more time: cold image pull (~8GB modelcar + vLLM) plus engine
+# init measured 22-23 min on g767p/bq4x2/vcb4l (workarounds.md §E2), so 900s
+# used to expire while the pod was still 1/2.
 # Check by nvidia.com/gpu resource request, not directory name
 for path in $MODEL_PATHS; do
     if grep -rq "nvidia.com/gpu" "$path" 2>/dev/null; then
-        TIMEOUT=900
+        TIMEOUT=1800
         log_info "GPU model detected, extending timeout to ${TIMEOUT}s"
         break
     fi
@@ -335,7 +337,9 @@ while [ $ELAPSED -lt 60 ]; do
     ELAPSED=$((ELAPSED + 5))
 done
 
-# Then wait for all pods to be Running
+# Then wait for every container in every pod to be Ready. STATUS=Running is not
+# enough: the vLLM container is Running at 1/2 for minutes while it loads
+# weights, and treating that as done made the script report success early.
 ELAPSED=0
 while [ $ELAPSED -lt $TIMEOUT ]; do
     TOTAL_PODS=$(oc get pods -n llm --no-headers 2>/dev/null | wc -l | tr -d ' ')
@@ -343,28 +347,31 @@ while [ $ELAPSED -lt $TIMEOUT ]; do
     # filters every line (i.e., the moment all pods are Running), killing the
     # script mid-loop via `set -e`. awk always exits 0. `|| true` guards a
     # transient oc/API failure the same way. (Bit us on cluster-fzgjg 2026-07-30.)
-    NOT_RUNNING=$(oc get pods -n llm --no-headers 2>/dev/null | awk '$3 != "Running" && $3 != "Completed"' | wc -l | tr -d ' ' || true)
+    NOT_RUNNING=$(oc get pods -n llm --no-headers 2>/dev/null | awk '$3 != "Completed" { split($2, r, "/"); if ($3 != "Running" || r[1] != r[2]) n++ } END { print n+0 }' || true)
+    NOT_RUNNING=$(echo "$NOT_RUNNING" | tr -d '[:space:]')
     READY_PODS=$((TOTAL_PODS - NOT_RUNNING))
 
     if [ "$TOTAL_PODS" -ge 1 ] && [ "$NOT_RUNNING" = "0" ]; then
-        log_info "All model pods running ($READY_PODS/$TOTAL_PODS)"
+        log_info "All model pods ready ($READY_PODS/$TOTAL_PODS)"
         break
     fi
     sleep 15
     ELAPSED=$((ELAPSED + 15))
     if [ $((ELAPSED % 30)) -eq 0 ]; then
-        log_info "Waiting for model pods... (${ELAPSED}s, running: $READY_PODS/$TOTAL_PODS)"
+        log_info "Waiting for model pods... (${ELAPSED}s, ready: $READY_PODS/$TOTAL_PODS)"
     fi
 done
 
+MODELS_FAILED=false
 if [ $ELAPSED -ge $TIMEOUT ]; then
-    log_warn "Some model pods may not be ready after ${TIMEOUT}s"
+    log_error "Model pods not ready after ${TIMEOUT}s"
     oc get pods -n llm
+    MODELS_FAILED=true
 fi
 
 # Wait for MaaSModelRef
 log_info "Waiting for MaaSModelRef(s) to be Ready..."
-TIMEOUT=120
+TIMEOUT=300
 ELAPSED=0
 while [ $ELAPSED -lt $TIMEOUT ]; do
     TOTAL_REFS=$(oc get maasmodelref -n llm --no-headers 2>/dev/null | wc -l | tr -d ' ')
@@ -382,7 +389,8 @@ while [ $ELAPSED -lt $TIMEOUT ]; do
 done
 
 if [ $ELAPSED -ge $TIMEOUT ]; then
-    log_warn "Some MaaSModelRefs may not be Ready after ${TIMEOUT}s"
+    log_error "MaaSModelRefs not Ready after ${TIMEOUT}s ($READY_REFS/$TOTAL_REFS)"
+    MODELS_FAILED=true
 fi
 
 # =============================================================================
@@ -411,4 +419,9 @@ if [ -n "$CLUSTER_DOMAIN" ]; then
     echo ""
     log_info "MaaS API: https://maas.${CLUSTER_DOMAIN}/maas-api/v1/models"
     log_info "Run 'make maas-verify' to test end-to-end"
+fi
+
+if [ "$MODELS_FAILED" = true ]; then
+    log_error "Model deployment did not become ready — see the pod / MaaSModelRef status above"
+    exit 1
 fi

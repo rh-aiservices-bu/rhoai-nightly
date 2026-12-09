@@ -276,6 +276,11 @@ oc get dashboard default-dashboard -o jsonpath='{.status.conditions[?(@.type=="O
 # expect: True Deployed
 ```
 
+The dashboard-operator re-evaluates this only on its ~5-minute resync, so right
+after the overlay flip it can still read `False Disabled` ("Observability is not
+enabled") although Perses is up — seen on vcb4l 2026-12-08, flipped to `True` at
+the next resync. Re-check for up to ~6 minutes before calling it a regression.
+
 If it is not `True`, that is a product regression — root-cause it and add a `docs/issues/` entry; do not re-introduce the manual patch without a Jira.
 
 Rerun `make maas-verify` — should still exit 0 with observability active.

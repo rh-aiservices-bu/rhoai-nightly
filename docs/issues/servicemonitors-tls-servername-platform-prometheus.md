@@ -1,5 +1,25 @@
 # 3.6 GA: RHOAI operator ServiceMonitors fail TLS under platform Prometheus (wrong serverName, over-broad selector)
 
+> **Re-confirmed 2026-12-08** on RHOAI 3.7.0-ea.1 (`rhoai-3.7-ea.1-nightly` @`sha256:ba24f385`, fresh install on cluster-vcb4l, OCP 4.22.22, RHCL 1.4.3), with a changed target set. Now **up**:
+> `kubeflow-trainer-controller-manager-metrics-monitor` (fixed). Still or newly
+> **down** with x509 name mismatches: `trustyai-service-operator-service-monitor`
+> (new), `odh-model-controller-metrics-monitor`,
+> `model-registry-operator-controller-manager-metrics-monitor`,
+> `mcp-lifecycle-operator-controller-manager-metrics-monitor` (new), the
+> over-broad `ogx-k8s-operator-controller-manager-metrics-monitor` (4 wrong
+> endpoints: mlflow ×2, mcp-lifecycle, ogx itself), and the feast monitor
+> `controller-manager-metrics-monitor` (new). The feast failure is a **third
+> defect class — a serving-cert secret-name collision**: both
+> `feast-operator-controller-manager-metrics-service` and
+> `mlflow-operator-controller-manager-metrics-service` annotate
+> `service.beta.openshift.io/serving-cert-secret-name: controller-manager-metrics-tls`
+> in the same namespace, and both Deployments mount that one secret. The
+> service CA issued it for mlflow, so the feast pod serves a cert "valid for
+> mlflow-operator-controller-manager…" and its scrape fails even with the
+> correct serverName. (Detection: `oc get svc -n redhat-ods-applications -o json
+> | jq -r '.items[].metadata.annotations["service.beta.openshift.io/serving-cert-secret-name"] // empty' | sort | uniq -d`
+> — any output = colliding secret names.)
+
 **Jira: NOT FILED** — filing target: RHOAIENG (rhods-operator monitoring +
 the affected component teams: trainer, model-registry, odh-model-controller,
 ogx). This file is the ready-to-file draft.

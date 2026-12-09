@@ -1,5 +1,10 @@
 # Gateway-API LoadBalancer ELB black-holes ~50% of external traffic (no cross-zone, empty AZ)
 
+> **2026-12-08** on RHOAI 3.7.0-ea.1 (`rhoai-3.7-ea.1-nightly` @`sha256:ba24f385`, fresh install on cluster-vcb4l, OCP 4.22.22, RHCL 1.4.3): the gateway Service is still a classic ELB (no NLB
+> default on OCP 4.22.22). Precondition **absent** on this cluster — 3 ELB IPs
+> vs 3 AZs with nodes (2a ×4, 2b ×2, 2c ×1 master); all 3 IPs → 200 with the
+> annotation. Kept: the remove-when is an upstream default change.
+
 **Status:** NOT FILED (draft below) — target **OCPBUGS** (cluster-ingress-operator /
 Gateway API on AWS), with a secondary note to opendatahub-io/models-as-a-service
 (their LoadBalancer pattern docs inherit the same defect).

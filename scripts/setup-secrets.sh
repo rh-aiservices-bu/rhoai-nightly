@@ -145,9 +145,21 @@ if test_bootstrap_access "$BOOTSTRAP_REPO"; then
     log_step "Installing External Secrets Instance..."
     oc apply -k "$REPO_ROOT/components/instances/external-secrets-instance/"
 
-    # Wait for webhook to be ready
+    # Wait for webhook to be ready. The OperatorConfig creates the Deployment
+    # asynchronously, so `oc wait` alone fails instantly with NotFound. Wait for
+    # it to exist first, then for Available (seen ~80s on OCP 5).
     log_info "Waiting for External Secrets webhook..."
-    oc wait --for=condition=Available deployment/cluster-external-secrets-webhook -n external-secrets --timeout=120s 2>/dev/null || true
+    timeout=180
+    start_time=$(date +%s)
+    until oc get deployment/cluster-external-secrets-webhook -n external-secrets &>/dev/null; do
+        if [[ $(($(date +%s) - start_time)) -ge $timeout ]]; then
+            log_warn "Webhook Deployment not created after ${timeout}s"
+            break
+        fi
+        sleep 5
+    done
+    oc wait --for=condition=Available deployment/cluster-external-secrets-webhook -n external-secrets --timeout=180s \
+        || log_warn "External Secrets webhook not Available yet, the ExternalSecret apply may fail"
 
     # Wait for ClusterSecretStore to be ready
     log_info "Waiting for ClusterSecretStore to be ready..."

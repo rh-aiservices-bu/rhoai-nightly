@@ -179,6 +179,21 @@ removed as soon as a nightly ships the fix.
   never re-resolves; naive Subscription deletion orphans the CSV into a
   `ConstraintsNotSatisfiable` deadlock. **Permanent** (OLM behavior).
 
+### A14. OpenShift 5 — RHCL channel `stable-1.5` on the connectivity-link app
+
+- **File:** `scripts/deploy-apps.sh` (Step 9, only when the cluster is 5.x)
+- **Without it:** `redhat-operator-index:v5.0` has no `stable` channel for
+  `rhcl-operator` (only `stable-1.5`). The Subscription fails with
+  `ConstraintsNotSatisfiable`, and because OLM resolves per namespace it also
+  blocks every other Subscription in `openshift-operators` (otel never
+  installs, external-secrets can't upgrade). Seen on cluster-xz8kf, OCP 5.0.4,
+  2026-12-10. See [issues/rhcl-channel-ocp5-blocks-openshift-operators.md](issues/rhcl-channel-ocp5-blocks-openshift-operators.md).
+- **How:** an Argo CD `spec.source.kustomize.patches` on the
+  `connectivity-link` Application, so 4.x clusters stay on RHCL 1.4 (`stable`).
+- **Jira:** [RHAI-151181](https://redhat.atlassian.net/browse/RHAI-151181).
+  **Temporary.** Remove when the v5.0 index publishes `stable` for
+  `rhcl-operator`, or when the whole rig moves to RHCL 1.5 on 4.x too.
+
 ### A11. MaaS gateway ELB — enable cross-zone load balancing
 
 - **File:** `components/instances/maas-instance/chart/templates/maas-gateway-options.yaml`

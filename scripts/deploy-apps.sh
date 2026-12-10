@@ -235,6 +235,27 @@ for app in $(oc get applications.argoproj.io -n openshift-gitops -o name | grep 
     }" 2>/dev/null || true
 done
 log_info "All apps patched with: $REPO_URL @ $BRANCH"
+
+# Step 9: OpenShift 5 - RHCL channel `stable` is not in redhat-operator-index:v5.0
+# (only stable-1.5). A Subscription that can't resolve in openshift-operators
+# blocks every other Subscription in that namespace (otel, external-secrets).
+# Scoped to 5.x so 4.x clusters stay on RHCL 1.4 (`stable`). RHAI-151181.
+OCP_MAJOR=$(oc get clusterversion version -o jsonpath='{.status.desired.version}' 2>/dev/null | cut -d. -f1)
+if [[ "${OCP_MAJOR:-0}" -ge 5 ]]; then
+    log_step "OpenShift ${OCP_MAJOR}: setting RHCL channel to stable-1.5 on connectivity-link app..."
+    oc patch application.argoproj.io/connectivity-link -n openshift-gitops --type=merge -p '{
+        "spec": {
+            "source": {
+                "kustomize": {
+                    "patches": [{
+                        "target": {"kind": "Subscription", "name": "rhcl-operator"},
+                        "patch": "- op: replace\n  path: /spec/channel\n  value: stable-1.5"
+                    }]
+                }
+            }
+        }
+    }'
+fi
 log_info ""
 log_info "Apps are deployed with sync DISABLED."
 log_info "Run 'make sync' to sync apps in dependency order."
